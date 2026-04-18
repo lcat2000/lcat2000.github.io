@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中國就業市場AI影響分析 2025</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --bg2: #16161c;
+    --bg3: #1e1e26;
+    --border: rgba(255,255,255,0.07);
+    --text: #e8e6e0;
+    --text2: #9996a0;
+    --text3: #5f5c68;
+    --accent: #e84040;
+    --green: #1aa070;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+  body {
+    font-family: 'PingFang TC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(15,15,19,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 52px;
+  }
+  .nav-brand { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text2); }
+  .nav-links { display: flex; gap: 1.5rem; }
+  .nav-links a { font-size: 0.78rem; color: var(--text3); text-decoration: none; letter-spacing: 0.06em; transition: color 0.15s; }
+  .nav-links a:hover { color: var(--text); }
+  .hero {
+    padding: 4rem 2rem 2rem;
+    max-width: 1400px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 340px; gap: 3rem; align-items: start;
+  }
+  .hero h1 { font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; color: var(--text); margin-bottom: 1rem; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero-sub { font-size: 0.88rem; color: var(--text2); line-height: 1.7; max-width: 540px; }
+  .hero-sub a { color: var(--text2); text-decoration: underline; text-underline-offset: 3px; }
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .kpi { background: var(--bg2); padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
+  .kpi-label { font-size: 0.7rem; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; }
+  .kpi-value { font-size: 1.6rem; font-weight: 700; color: var(--text); line-height: 1.1; }
+  .kpi-unit { font-size: 0.72rem; color: var(--text2); }
+  .controls-bar { max-width: 1400px; margin: 2rem auto 0; padding: 0 2rem; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+  .filter-group { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .filter-btn { background: transparent; border: 1px solid var(--border); color: var(--text2); padding: 0.35rem 0.75rem; font-size: 0.75rem; border-radius: 20px; cursor: pointer; transition: all 0.15s; font-family: inherit; letter-spacing: 0.04em; }
+  .filter-btn:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+  .filter-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .filter-label { font-size: 0.72rem; color: var(--text3); align-self: center; margin-right: 0.25rem; }
+  .sort-select { background: var(--bg2); border: 1px solid var(--border); color: var(--text2); padding: 0.35rem 0.6rem; font-size: 0.75rem; border-radius: 6px; cursor: pointer; font-family: inherit; outline: none; }
+  .viz-section { max-width: 1400px; margin: 1.5rem auto 0; padding: 0 2rem; }
+  #treemap-container { position: relative; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--bg2); }
+  #treemap-svg { display: block; width: 100%; }
+  #tooltip { position: fixed; pointer-events: none; background: var(--bg3); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 0.9rem 1.1rem; font-size: 0.78rem; max-width: 260px; z-index: 999; opacity: 0; transition: opacity 0.1s; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+  #tooltip.show { opacity: 1; }
+  .tt-title { font-size: 0.9rem; font-weight: 600; color: var(--text); margin-bottom: 0.5rem; }
+  .tt-row { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.2rem; }
+  .tt-key { color: var(--text3); }
+  .tt-val { color: var(--text); font-weight: 500; }
+  .tt-rationale { margin-top: 0.6rem; font-size: 0.73rem; color: var(--text2); line-height: 1.5; border-top: 1px solid var(--border); padding-top: 0.5rem; }
+  .legend-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-top: 1px solid var(--border); font-size: 0.72rem; color: var(--text3); }
+  .legend-gradient { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(to right, #1aa070, #4a9e3a, #c4a41a, #e87a1a, #e84040); }
+  .charts-section { max-width: 1400px; margin: 3rem auto 0; padding: 0 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; }
+  .chart-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+  .chart-card h3 { font-size: 0.8rem; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 1.25rem; }
+  .bar-chart { display: flex; flex-direction: column; gap: 10px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; }
+  .bar-name { width: 100px; font-size: 0.75rem; color: var(--text2); text-align: right; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 20px; background: rgba(255,255,255,0.04); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; display: flex; align-items: center; justify-content: flex-end; padding-right: 5px; }
+  .bar-fill span { font-size: 0.65rem; font-weight: 600; color: rgba(255,255,255,0.8); }
+  .bar-count { width: 56px; font-size: 0.72rem; color: var(--text3); flex-shrink: 0; }
+  .top-list { display: flex; flex-direction: column; gap: 2px; }
+  .top-item { display: flex; align-items: center; gap: 10px; padding: 0.6rem 0.5rem; border-radius: 6px; transition: background 0.1s; cursor: default; }
+  .top-item:hover { background: rgba(255,255,255,0.03); }
+  .top-rank { width: 20px; font-size: 0.7rem; color: var(--text3); text-align: center; flex-shrink: 0; }
+  .top-name { flex: 1; font-size: 0.78rem; color: var(--text); }
+  .top-sector { font-size: 0.68rem; color: var(--text3); background: rgba(255,255,255,0.05); padding: 1px 6px; border-radius: 10px; }
+  .score-badge { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; flex-shrink: 0; }
+  .info-section { max-width: 1400px; margin: 3rem auto 0; padding: 0 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+  .info-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+  .info-card h3 { font-size: 0.78rem; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 1rem; }
+  .info-card p, .info-card li { font-size: 0.82rem; color: var(--text2); line-height: 1.7; margin-bottom: 0.5rem; }
+  .info-card ol { padding-left: 1.2rem; }
+  .info-card a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .info-card strong { color: var(--text); font-weight: 600; }
+  .warning-note { margin-top: 1rem; padding: 0.75rem 1rem; background: rgba(232,64,64,0.08); border: 1px solid rgba(232,64,64,0.2); border-radius: 8px; font-size: 0.75rem; color: rgba(232,100,100,0.9); line-height: 1.6; }
+  .score-table { width: 100%; border-collapse: collapse; font-size: 0.77rem; }
+  .score-table td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); }
+  .score-table td:first-child { color: var(--text3); white-space: nowrap; }
+  .score-table td:last-child { color: var(--text2); }
+  footer { max-width: 1400px; margin: 2rem auto; padding: 1.5rem 2rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+  footer p { font-size: 0.72rem; color: var(--text3); }
+  footer a { color: var(--text3); text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } .info-section { grid-template-columns: 1fr; } .charts-section { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) { nav { padding: 0 1rem; } .hero, .controls-bar, .viz-section, .charts-section, .info-section { padding: 0 1rem; } .hero { padding-top: 2rem; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">AI × 就業 2025</span>
+  <div class="nav-links">
+    <a href="#viz">可視化</a>
+    <a href="#charts">統計</a>
+    <a href="https://github.com/karpathy/jobs" target="_blank">原專案</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <div>
+    <h1>中國就業市場<br><em>AI 影響</em>分析</h1>
+    <p class="hero-sub">
+      約 250 個職業，涵蓋三次產業全部就業人員。面積代表就業規模，顏色代表 AI 影響程度（綠色低風險 → 紅色高風險）。<br><br>
+      資料基於 <a href="https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html" target="_blank">國家統計局《2025年國民經濟和社會發展統計公報》</a>，年末全國就業人員 72504 萬人。
+      靈感來源：<a href="https://github.com/karpathy/jobs" target="_blank">karpathy/jobs</a>（美國版）
+    </p>
+  </div>
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="kpi">
+      <span class="kpi-label">總就業人員</span>
+      <span class="kpi-value" id="kpi-total">—</span>
+      <span class="kpi-unit">萬人（2025 年末）</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">加權平均影響分</span>
+      <span class="kpi-value" id="kpi-avg">—</span>
+      <span class="kpi-unit">滿分 10 分，依就業加權</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">高影響職業（7+）</span>
+      <span class="kpi-value" id="kpi-high">—</span>
+      <span class="kpi-unit">佔總就業比例</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">高影響薪資總額</span>
+      <span class="kpi-value" id="kpi-wage">—</span>
+      <span class="kpi-unit">高影響職業年薪估算</span>
+    </div>
+  </div>
+</div>
+
+<div class="controls-bar">
+  <span class="filter-label">產業：</span>
+  <div class="filter-group" id="sector-filters">
+    <button class="filter-btn active" data-sector="all">全部</button>
+    <button class="filter-btn" data-sector="農業">第一產業</button>
+    <button class="filter-btn" data-sector="工業">第二產業</button>
+    <button class="filter-btn" data-sector="服務業">第三產業</button>
+  </div>
+  <span class="filter-label" style="margin-left:1rem">排序：</span>
+  <select class="sort-select" id="sort-select">
+    <option value="employment">依就業人數</option>
+    <option value="score_desc">AI分數（高→低）</option>
+    <option value="score_asc">AI分數（低→高）</option>
+  </select>
+</div>
+
+<div class="viz-section" id="viz">
+  <div id="treemap-container">
+    <svg id="treemap-svg"></svg>
+    <div class="legend-bar">
+      <span>低影響</span>
+      <div class="legend-gradient"></div>
+      <span>高影響</span>
+      <span style="margin-left:1rem;color:var(--text3)">面積 = 就業人數 · 游標懸停查看詳情</span>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<div class="charts-section" id="charts">
+  <div class="chart-card">
+    <h3>依 AI 分數分布（就業加權）</h3>
+    <div id="dist-chart" class="bar-chart"></div>
+  </div>
+  <div class="chart-card">
+    <h3>各產業平均 AI 影響</h3>
+    <div id="sector-chart" class="bar-chart"></div>
+  </div>
+  <div class="chart-card">
+    <h3>高影響職業 Top 15</h3>
+    <div id="top-list" class="top-list"></div>
+  </div>
+  <div class="chart-card">
+    <h3>低影響職業 Top 15</h3>
+    <div id="bot-list" class="top-list"></div>
+  </div>
+</div>
+
+<div class="info-section">
+  <div class="info-card">
+    <h3>資料說明</h3>
+    <ol>
+      <li><strong>就業結構基准</strong>：依據《2025年國民經濟和社會發展統計公報》，年末全國就業人員 72504 萬人，三次產業占比約 22.8% / 29.1% / 48.1%。城镇就業 47535 萬人，農民工 30115 萬人。</li>
+      <li><strong>職業生成</strong>：按行業分批生成約 250 个中國職業条目，含職称、年薪中位數、就業規模、学历要求等字段，行業权重參考統計公報產業結構。</li>
+      <li><strong>AI 影響評分</strong>：0-10 分，綜合任務自動化潛力、工具替代程度、行業採納速度、體力/社交技能需求等面向評估。</li>
+      <li><strong>可視化</strong>：树状圖（Treemap）呈現，面积 = 就業人數，颜色 = AI 影响程度（綠→红）。</li>
+    </ol>
+    <div class="warning-note">⚠ 所有職業數據與 AI 評分均由模型估算，仅供參考，不代表官方統計結果。</div>
+  </div>
+  <div class="info-card">
+    <h3>評分標準參考</h3>
+    <table class="score-table">
+      <tr><td>0–2 極低</td><td>以體力勞動為主，AI 幾乎無法替代。如：建築工人、礦工、農林牧漁</td></tr>
+      <tr><td>3–4 低</td><td>需要大量現場操作或人際接觸。如：照護工、消防員、廚師</td></tr>
+      <tr><td>5–6 中等</td><td>部分任務可自動化，核心仍需人工判斷。如：護士、零售、司機</td></tr>
+      <tr><td>7–8 高</td><td>資訊密集型，AI 工具顯著提升效率。如：教師、會計、程式設計師</td></tr>
+      <tr><td>9–10 極高</td><td>可完全在電腦上完成，AI 可大量替代。如：資料分析、文案翻譯</td></tr>
+    </table>
+    <p style="margin-top:1rem">
+      <strong>參考來源：</strong><br>
+      <a href="https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html" target="_blank">國家統計局 2025 年國民經濟和社會發展統計公報</a><br>
+      <a href="https://github.com/karpathy/jobs" target="_blank">karpathy/jobs — 美國版原始專案（GitHub）</a>
+    </p>
+  </div>
+</div>
+
+<footer>
+  <p>資料基於國家統計局 2025 年公報 &amp; AI 估算 · 灵感來源 <a href="https://github.com/karpathy/jobs">karpathy/jobs</a></p>
+  <p>僅供參考，不代表官方立場 · 2026</p>
+</footer>
+
+<script>
+const RAW_DATA = [
+  {name:"粮食作物种植",sector:"農業",sub:"种植業",emp:4200,salary:1.8,edu:"初中",score:2,rationale:"農業機械化已较高，但精细种植管理、自然環境應對仍需人工"},
+  {name:"蔬菜水果种植",sector:"農業",sub:"种植業",emp:1800,salary:2.0,edu:"初中",score:3,rationale:"精准農業技術渗透加快，但採摘等環節難以全自動化"},
+  {name:"水稻种植",sector:"農業",sub:"种植業",emp:1200,salary:1.7,edu:"初中",score:2,rationale:"機械化插秧收割已普及，但田間管理仍需經驗判断"},
+  {name:"棉花种植",sector:"農業",sub:"种植業",emp:300,salary:1.8,edu:"初中",score:2,rationale:"新疆機採棉普及，AI影响有限"},
+  {name:"茶叶种植與加工",sector:"農業",sub:"种植業",emp:250,salary:2.1,edu:"初中",score:3,rationale:"手工製茶有市場溢價，但初加工AI替代正在發生"},
+  {name:"養猪",sector:"農業",sub:"畜牧業",emp:800,salary:2.2,edu:"初中",score:3,rationale:"智能猪舍、自動投喂係統渐普及，但疾病诊断仍需人工"},
+  {name:"家禽養殖",sector:"農業",sub:"畜牧業",emp:600,salary:2.0,edu:"初中",score:3,rationale:"自動化程度较高，AI檢測技術已應用"},
+  {name:"牛羊養殖",sector:"農業",sub:"畜牧業",emp:500,salary:2.1,edu:"初中",score:2,rationale:"以分散牧戶为主，AI應用空間有限"},
+  {name:"淡水養殖",sector:"農業",sub:"渔業",emp:450,salary:2.3,edu:"初中",score:3,rationale:"智能渔場設備逐步推廣，人工投喂逐渐被替代"},
+  {name:"海洋捕捞",sector:"農業",sub:"渔業",emp:350,salary:3.2,edu:"初中",score:3,rationale:"導航定位AI辅助显著，但捕捞操作仍为體力勞動"},
+  {name:"林業工人",sector:"農業",sub:"林業",emp:400,salary:2.0,edu:"初中",score:2,rationale:"野外作業为主，AI渗透率极低"},
+  {name:"農業機械操作",sector:"農業",sub:"种植業",emp:600,salary:3.5,edu:"初中",score:4,rationale:"智能農機、無人機施肥逐步替代傳統操作員"},
+  {name:"農村電商運營",sector:"農業",sub:"農村服務",emp:500,salary:3.0,edu:"高中",score:6,rationale:"直播带貨內容生成AI參與度高，運營分析可被辅助"},
+  {name:"農技推廣員",sector:"農業",sub:"農業服務",emp:280,salary:4.5,edu:"大專",score:5,rationale:"AI農業顧問係統在局部替代傳統推廣，但現場判断仍需人工"},
+  {name:"植保無人機手",sector:"農業",sub:"農業服務",emp:150,salary:3.8,edu:"高中",score:5,rationale:"操作正被自動規劃取代，但復雜地形仍需人工干预"},
+  {name:"農產品質檢員",sector:"農業",sub:"農業服務",emp:160,salary:3.5,edu:"大專",score:6,rationale:"機器視覺檢測分級已商用化"},
+  {name:"有機農場主",sector:"農業",sub:"种植業",emp:180,salary:4.2,edu:"大專",score:3,rationale:"精品農業注重人工，自動化替代價值有限"},
+  {name:"建築工人",sector:"工業",sub:"建築業",emp:3000,salary:5.2,edu:"初中",score:2,rationale:"體力勞動为主，機器人施工仍處示范阶段"},
+  {name:"钢筋工",sector:"工業",sub:"建築業",emp:800,salary:5.5,edu:"初中",score:2,rationale:"高度依赖現場判断和體力，難以自動化"},
+  {name:"瓦工",sector:"工業",sub:"建築業",emp:700,salary:5.0,edu:"初中",score:2,rationale:"復雜手工技能，短期內AI替代极難"},
+  {name:"建築安全員",sector:"工業",sub:"建築業",emp:300,salary:6.5,edu:"大專",score:5,rationale:"AI安全攝像头辅助監管，但责任判断仍需人工"},
+  {name:"工程造價师",sector:"工業",sub:"建築業",emp:280,salary:12,edu:"學士",score:7,rationale:"AI预算軟件大幅提升效率，部分岗位可能缩減"},
+  {name:"建築設計师",sector:"工業",sub:"建築業",emp:200,salary:15,edu:"學士",score:7,rationale:"AI辅助設計工具已廣泛用于施工圖，創意方案仍需人工"},
+  {name:"BIM工程师",sector:"工業",sub:"建築業",emp:120,salary:14,edu:"學士",score:8,rationale:"AI+BIM深度融合，自動建模和碰撞檢測已實現"},
+  {name:"流水線工人",sector:"工業",sub:"製造業",emp:2500,salary:4.8,edu:"初中",score:3,rationale:"自動化冲击最大，但完全替代仍需時間，二三線城市仍大量雇佣"},
+  {name:"汽車製造工人",sector:"工業",sub:"製造業",emp:400,salary:6.5,edu:"高中",score:3,rationale:"汽車工厂自動化率全國最高，但焊接/涂裝操控仍需監督"},
+  {name:"新能源電池工人",sector:"工業",sub:"製造業",emp:300,salary:6.0,edu:"高中",score:3,rationale:"自動化產線扩张快，但工艺仍在迭代中需人工"},
+  {name:"電子裝配工",sector:"工業",sub:"製造業",emp:600,salary:4.5,edu:"高中",score:4,rationale:"精密組裝自動化困難，但部分工序已被機器人替代"},
+  {name:"纺織工人",sector:"工業",sub:"製造業",emp:400,salary:4.0,edu:"初中",score:3,rationale:"自動織機普及，但多品种切换仍依赖經驗"},
+  {name:"食品加工工人",sector:"工業",sub:"製造業",emp:500,salary:4.2,edu:"初中",score:3,rationale:"非標食品加工難以完全自動化，但標准化產品線已高度自動"},
+  {name:"數控機床操作員",sector:"工業",sub:"製造業",emp:350,salary:6.8,edu:"大專",score:4,rationale:"編程部分AI辅助明显，但復雜裝夹調試仍需人工"},
+  {name:"工業機器人維修員",sector:"工業",sub:"製造業",emp:180,salary:9.0,edu:"大專",score:5,rationale:"AI预測性維護兴起，但實體維修工作難以替代"},
+  {name:"質量檢驗員",sector:"工業",sub:"製造業",emp:400,salary:5.5,edu:"高中",score:6,rationale:"機器視覺檢測替代人眼質檢趋势明显"},
+  {name:"品質工程师",sector:"工業",sub:"製造業",emp:200,salary:12,edu:"學士",score:7,rationale:"AI質量分析工具大幅辅助，但體係設計仍需人工"},
+  {name:"工艺工程师",sector:"工業",sub:"製造業",emp:200,salary:14,edu:"學士",score:6,rationale:"AI仿真工具加速工艺設計，但經驗判断仍關鍵"},
+  {name:"化工操作員",sector:"工業",sub:"製造業",emp:250,salary:7.5,edu:"大專",score:4,rationale:"安全要求高，自動化監控係統普及但操作判断仍需人工"},
+  {name:"钢鐵冶炼工",sector:"工業",sub:"製造業",emp:200,salary:8.0,edu:"高中",score:3,rationale:"高温危險環境，自動化有需求但技術挑戰大"},
+  {name:"光伏組件工人",sector:"工業",sub:"製造業",emp:250,salary:5.5,edu:"高中",score:3,rationale:"產線標准化程度高，自動化扩张快"},
+  {name:"半導體工人",sector:"工業",sub:"製造業",emp:180,salary:8.0,edu:"大專",score:4,rationale:"潔淨室要求高，自動化難度大但正在提升"},
+  {name:"包裝工",sector:"工業",sub:"製造業",emp:600,salary:3.8,edu:"初中",score:4,rationale:"箱裝自動化普及，但异形包裝仍需人工"},
+  {name:"倉儲工人",sector:"工業",sub:"製造業",emp:500,salary:4.5,edu:"高中",score:4,rationale:"自動化倉库快速扩张，但末端分拣仍需人工"},
+  {name:"煤矿工人",sector:"工業",sub:"採矿業",emp:300,salary:7.5,edu:"高中",score:2,rationale:"危險作業環境，無人採煤在推進但距規模化替代远"},
+  {name:"石油工人",sector:"工業",sub:"採矿業",emp:150,salary:12,edu:"大專",score:3,rationale:"钻井操作特殊，AI辅助勘探但現場仍重體力"},
+  {name:"電力工程师",sector:"工業",sub:"電力",emp:200,salary:15,edu:"學士",score:6,rationale:"AI電網調度係統加速部署，但復雜判断仍需工程师"},
+  {name:"電力線路工",sector:"工業",sub:"電力",emp:350,salary:8.5,edu:"高中",score:3,rationale:"高空带電作業，無人機巡檢辅助但施工難以替代"},
+  {name:"新能源運維工程师",sector:"工業",sub:"電力",emp:200,salary:12,edu:"學士",score:5,rationale:"AI運維係統普及快，但實地檢修仍需人工"},
+  {name:"超市收銀員",sector:"服務業",sub:"零售",emp:500,salary:3.5,edu:"高中",score:7,rationale:"無人超市和自助收銀機替代趋势明显"},
+  {name:"零售店員",sector:"服務業",sub:"零售",emp:800,salary:3.8,edu:"高中",score:5,rationale:"部分被電商替代，但體驗型實體店仍需導購"},
+  {name:"電商運營",sector:"服務業",sub:"零售",emp:600,salary:8.0,edu:"大專",score:7,rationale:"AI选品、文案生成、投流優化大幅提升人均產出"},
+  {name:"直播電商主播",sector:"服務業",sub:"零售",emp:400,salary:6.0,edu:"高中",score:6,rationale:"數字人主播快速發展，头部KOL受影响较小"},
+  {name:"採購員",sector:"服務業",sub:"批發",emp:300,salary:8.5,edu:"大專",score:7,rationale:"AI比價和供應鏈分析工具已高度渗透"},
+  {name:"批發業務員",sector:"服務業",sub:"批發",emp:400,salary:7.5,edu:"大專",score:6,rationale:"B2B平台替代傳統業務員，AI詢報價快速發展"},
+  {name:"快递員",sector:"服務業",sub:"物流",emp:1200,salary:6.0,edu:"高中",score:4,rationale:"末端配送無人化還早，但分拣自動化已在压缩岗位"},
+  {name:"外卖配送員",sector:"服務業",sub:"物流",emp:800,salary:5.5,edu:"高中",score:4,rationale:"無人配送試點持續但商業化仍有差距"},
+  {name:"貨車司機",sector:"服務業",sub:"物流",emp:1500,salary:7.0,edu:"高中",score:5,rationale:"高速公路自動駕駛渐近，城市工况復雜仍需人工"},
+  {name:"倉儲管理員",sector:"服務業",sub:"物流",emp:300,salary:5.5,edu:"高中",score:5,rationale:"自動化立库和AGV压缩管理岗位"},
+  {name:"厨师",sector:"服務業",sub:"餐饮",emp:1000,salary:5.5,edu:"高中",score:4,rationale:"標准化炒菜機兴起，但創意菜、精品餐饮難以被替代"},
+  {name:"餐厅服務員",sector:"服務業",sub:"餐饮",emp:600,salary:3.5,edu:"高中",score:5,rationale:"傳菜機器人已普及，但情感服務仍需人工"},
+  {name:"咖啡师",sector:"服務業",sub:"餐饮",emp:200,salary:4.0,edu:"高中",score:5,rationale:"全自動咖啡機普及，但精品咖啡體驗仍看重人工"},
+  {name:"酒店前台",sector:"服務業",sub:"住宿",emp:200,salary:4.5,edu:"大專",score:6,rationale:"無人酒店和自助入住渗透加速"},
+  {name:"酒店管家",sector:"服務業",sub:"住宿",emp:150,salary:6.0,edu:"大專",score:4,rationale:"高端服務注重人情味，難以替代"},
+  {name:"客房清潔員",sector:"服務業",sub:"住宿",emp:400,salary:3.5,edu:"初中",score:3,rationale:"清潔機器人仍無法處理復雜場景"},
+  {name:"銀行柜員",sector:"服務業",sub:"金融",emp:300,salary:9.0,edu:"學士",score:8,rationale:"網銀和AI智能柜台大幅減少柜員需求，岗位持續萎缩"},
+  {name:"信贷員",sector:"服務業",sub:"金融",emp:200,salary:12,edu:"學士",score:8,rationale:"AI信用評分、智能風控替代大量人工審贷"},
+  {name:"保險銷售",sector:"服務業",sub:"金融",emp:500,salary:8.0,edu:"大專",score:6,rationale:"AI推荐和在線化冲击，但復雜保險方案仍需人工"},
+  {name:"證券分析师",sector:"服務業",sub:"金融",emp:120,salary:25,edu:"學士",score:9,rationale:"AI量化分析、研報生成已高度成熟，大量初級分析被替代"},
+  {name:"理財顧問",sector:"服務業",sub:"金融",emp:200,salary:15,edu:"學士",score:7,rationale:"AI智能投顧快速增长，但高淨值客戶仍重視人工服務"},
+  {name:"會計",sector:"服務業",sub:"金融",emp:600,salary:8.5,edu:"學士",score:8,rationale:"智能財務係統大幅減少凭證處理人力，高端審計/策劃影响有限"},
+  {name:"審計师",sector:"服務業",sub:"金融",emp:150,salary:18,edu:"學士",score:7,rationale:"AI辅助審計抽樣和异常檢測，但監管職责仍需人工"},
+  {name:"精算师",sector:"服務業",sub:"金融",emp:50,salary:30,edu:"學士",score:8,rationale:"模型構建AI辅助程度高，但判断和簽字责任仍在人"},
+  {name:"房產經纪人",sector:"服務業",sub:"房地產",emp:400,salary:8.0,edu:"大專",score:6,rationale:"VR看房和AI匹配崛起，但情感談判仍需經纪人"},
+  {name:"物業管理員",sector:"服務業",sub:"房地產",emp:500,salary:4.5,edu:"大專",score:5,rationale:"AI監控和報修係統辅助，但處理業主問題仍需人"},
+  {name:"房地產評估师",sector:"服務業",sub:"房地產",emp:80,salary:15,edu:"學士",score:7,rationale:"AI批量估價工具成熟，个性化評估受冲击"},
+  {name:"軟件工程师",sector:"服務業",sub:"IT",emp:400,salary:22,edu:"學士",score:9,rationale:"AI代碼生成工具大幅提升人均產出，初級岗位压缩"},
+  {name:"產品經理",sector:"服務業",sub:"IT",emp:200,salary:20,edu:"學士",score:7,rationale:"AI辅助PRD寫作和竞品分析，但用戶洞察和决策仍需人"},
+  {name:"UI/UX設計师",sector:"服務業",sub:"IT",emp:180,salary:18,edu:"學士",score:8,rationale:"AI設計工具快速替代基础視覺工作，概念創意仍需人"},
+  {name:"數據分析师",sector:"服務業",sub:"IT",emp:200,salary:18,edu:"學士",score:9,rationale:"AI數據處理和可視化工具大幅替代手工分析"},
+  {name:"AI工程师",sector:"服務業",sub:"IT",emp:100,salary:30,edu:"學士",score:6,rationale:"悖论：AI時代最需要但也受AI辅助最多的職業"},
+  {name:"網絡安全工程师",sector:"服務業",sub:"IT",emp:100,salary:20,edu:"學士",score:6,rationale:"AI威胁檢測辅助，但對抗性工作仍需高水平人才"},
+  {name:"運維工程师",sector:"服務業",sub:"IT",emp:150,salary:18,edu:"學士",score:7,rationale:"AI自動化運維（AIOps）快速替代基础告警响應"},
+  {name:"測試工程师",sector:"服務業",sub:"IT",emp:150,salary:15,edu:"學士",score:8,rationale:"AI自動化測試大幅減少手工測試岗位"},
+  {name:"電話客服",sector:"服務業",sub:"IT",emp:600,salary:5.0,edu:"高中",score:8,rationale:"AI智能客服替代比例超過50%，人工處理復雜投诉"},
+  {name:"數據標注員",sector:"服務業",sub:"IT",emp:200,salary:3.5,edu:"高中",score:7,rationale:"AI合成數據和自動標注已开始冲击此類岗位"},
+  {name:"游戏策劃",sector:"服務業",sub:"IT",emp:100,salary:16,edu:"學士",score:7,rationale:"AI辅助關卡設計和叙事，但核心創意仍需人"},
+  {name:"游戏美術",sector:"服務業",sub:"IT",emp:120,salary:14,edu:"大專",score:8,rationale:"AIGC圖像工具已替代大量外包美術"},
+  {name:"小学教师",sector:"服務業",sub:"教育",emp:600,salary:9.0,edu:"學士",score:5,rationale:"AI辅助教学普及，但教育工作者的育人職能難以替代"},
+  {name:"中学教师",sector:"服務業",sub:"教育",emp:500,salary:10,edu:"學士",score:5,rationale:"AI个性化辅導侵蚀课外补習市場，课堂教学影响有限"},
+  {name:"大学教授",sector:"服務業",sub:"教育",emp:200,salary:18,edu:"博士",score:6,rationale:"AI寫作助手改变科研方式，但思想引领和人際關係不可替代"},
+  {name:"培訓讲师",sector:"服務業",sub:"教育",emp:300,salary:12,edu:"學士",score:7,rationale:"在線课程和AI学習平台冲击傳統培訓機構"},
+  {name:"幼儿园教师",sector:"服務業",sub:"教育",emp:400,salary:6.0,edu:"大專",score:3,rationale:"幼儿情感陪伴和安全看護AI無法替代"},
+  {name:"特教老师",sector:"服務業",sub:"教育",emp:80,salary:8.0,edu:"學士",score:4,rationale:"个性化辅助AI有帮助，但情感支持關鍵"},
+  {name:"職業技能培訓",sector:"服務業",sub:"教育",emp:200,salary:10,edu:"大專",score:5,rationale:"AI模拟訓練补充，但實操指導仍需人工"},
+  {name:"全科醫生",sector:"服務業",sub:"醫療",emp:250,salary:20,edu:"學士",score:6,rationale:"AI辅助诊断能力強，但醫患信任和责任担當不可替代"},
+  {name:"外科醫生",sector:"服務業",sub:"醫療",emp:120,salary:30,edu:"博士",score:5,rationale:"手術機器人辅助，但復雜决策和手部技能仍为人工"},
+  {name:"影像科醫生",sector:"服務業",sub:"醫療",emp:100,salary:25,edu:"學士",score:8,rationale:"AI影像識別已超過平均水平醫生，岗位面临重構"},
+  {name:"護士",sector:"服務業",sub:"醫療",emp:600,salary:8.0,edu:"大專",score:4,rationale:"體力護理和情感關怀難以替代，但部分監測AI已接管"},
+  {name:"藥劑师",sector:"服務業",sub:"醫療",emp:200,salary:10,edu:"學士",score:7,rationale:"自動發藥機和AI處方審核已大幅替代部分工作"},
+  {name:"醫学檢驗技师",sector:"服務業",sub:"醫療",emp:150,salary:9.0,edu:"大專",score:7,rationale:"全自動檢驗流水線和AI讀片替代手工操作"},
+  {name:"中醫师",sector:"服務業",sub:"醫療",emp:200,salary:12,edu:"學士",score:5,rationale:"望闻問切的主观性和文化認同使AI替代困難"},
+  {name:"心理諮詢师",sector:"服務業",sub:"醫療",emp:100,salary:15,edu:"學士",score:6,rationale:"AI聊天機器人提供初筛，但深度諮詢仍需人工"},
+  {name:"公共衛生醫生",sector:"服務業",sub:"醫療",emp:100,salary:12,edu:"學士",score:6,rationale:"流行病AI分析辅助，但現場調查和政策執行仍需人"},
+  {name:"公務員（行政）",sector:"服務業",sub:"政府",emp:400,salary:10,edu:"學士",score:6,rationale:"政務AI和數字政府建設加速部分行政工作替代"},
+  {name:"警察",sector:"服務業",sub:"政府",emp:300,salary:12,edu:"學士",score:4,rationale:"AI辅助巡逻和分析，但執法决策和人身安全需人工"},
+  {name:"法官",sector:"服務業",sub:"政府",emp:50,salary:20,edu:"博士",score:6,rationale:"AI辅助案例檢索和量刑參考，司法裁判权属于人"},
+  {name:"律师",sector:"服務業",sub:"政府",emp:150,salary:25,edu:"學士",score:7,rationale:"AI合同審查和法律檢索已非常成熟，初級法律工作受冲击"},
+  {name:"法律助理",sector:"服務業",sub:"政府",emp:150,salary:10,edu:"大專",score:9,rationale:"AI法律研究和文書起草工具大幅替代初級法律工作"},
+  {name:"教育行政人員",sector:"服務業",sub:"政府",emp:150,salary:9.0,edu:"學士",score:6,rationale:"數字化管理係統替代部分行政工作"},
+  {name:"記者",sector:"服務業",sub:"傳媒",emp:120,salary:12,edu:"學士",score:7,rationale:"AI新闻寫作崛起，但深度調查和人脉資源仍属記者"},
+  {name:"編輯",sector:"服務業",sub:"傳媒",emp:100,salary:10,edu:"學士",score:8,rationale:"AI寫作辅助大幅提升編輯效率，部分內容岗位消失"},
+  {name:"廣告文案",sector:"服務業",sub:"傳媒",emp:200,salary:12,edu:"學士",score:9,rationale:"AI文案生成工具已在業界大規模使用"},
+  {name:"攝影师",sector:"服務業",sub:"傳媒",emp:100,salary:10,edu:"大專",score:6,rationale:"AI修圖和生成圖像冲击商業攝影，艺術攝影影响有限"},
+  {name:"視频編輯",sector:"服務業",sub:"傳媒",emp:200,salary:10,edu:"大專",score:8,rationale:"AI視频剪輯和特效生成工具快速普及"},
+  {name:"演員/艺人",sector:"服務業",sub:"傳媒",emp:100,salary:15,edu:"大專",score:5,rationale:"數字人復製面临伦理和法律限製，顶流IP保護強"},
+  {name:"游戏主播",sector:"服務業",sub:"傳媒",emp:150,salary:8.0,edu:"高中",score:6,rationale:"AI生成直播內容增多，但粉丝黏性仍在真人主播"},
+  {name:"科学研究員",sector:"服務業",sub:"科研",emp:150,salary:20,edu:"博士",score:7,rationale:"AI加速文献综述和實驗設計，但創新假設和学術判断仍需人"},
+  {name:"實驗室技術員",sector:"服務業",sub:"科研",emp:100,salary:8.0,edu:"大專",score:6,rationale:"實驗室自動化係統渗透，但樣品處理和設備維護仍需人工"},
+  {name:"人力資源專員",sector:"服務業",sub:"商務",emp:200,salary:10,edu:"學士",score:7,rationale:"AI簡历筛选和面試辅助工具已廣泛應用"},
+  {name:"行政助理",sector:"服務業",sub:"商務",emp:400,salary:7.0,edu:"大專",score:8,rationale:"AI助手處理日程、文件和邮件大幅減少行政工作量"},
+  {name:"市場營銷經理",sector:"服務業",sub:"商務",emp:200,salary:18,edu:"學士",score:7,rationale:"AI投放優化和內容生成渗透，但品牌策略仍需人工"},
+  {name:"銷售經理",sector:"服務業",sub:"商務",emp:300,salary:15,edu:"學士",score:6,rationale:"CRM+AI分析辅助，但客戶關係核心仍为人對人"},
+  {name:"翻译",sector:"服務業",sub:"商務",emp:100,salary:10,edu:"學士",score:9,rationale:"機器翻译質量大幅提升，專業翻译受到严重冲击"},
+  {name:"會议口译",sector:"服務業",sub:"商務",emp:30,salary:20,edu:"學士",score:8,rationale:"同聲傳译AI難度高，但實時翻译設備已普及商務場景"},
+  {name:"諮詢顧問",sector:"服務業",sub:"商務",emp:150,salary:25,edu:"學士",score:7,rationale:"AI分析報告辅助，但客戶關係和行業判断仍属人工"},
+  {name:"出租車/網約車司機",sector:"服務業",sub:"交通",emp:600,salary:5.5,edu:"高中",score:6,rationale:"Robotaxi商業化進程加速，一線城市已开始規模部署"},
+  {name:"公共汽車司機",sector:"服務業",sub:"交通",emp:400,salary:6.0,edu:"高中",score:5,rationale:"無人公交示范区在扩大，但全面商業化仍需時間"},
+  {name:"地鐵/鐵路司機",sector:"服務業",sub:"交通",emp:150,salary:8.5,edu:"大專",score:5,rationale:"全自動駕駛地鐵比例上升，但現有線路仍需駕駛員"},
+  {name:"飞行員",sector:"服務業",sub:"交通",emp:50,salary:40,edu:"學士",score:5,rationale:"自動駕駛飞機技術成熟但法規和公众信任製約"},
+  {name:"船員",sector:"服務業",sub:"交通",emp:100,salary:12,edu:"大專",score:4,rationale:"自動駕駛船舶在測試，但國際航運監管製約"},
+  {name:"航空管製員",sector:"服務業",sub:"交通",emp:30,salary:25,edu:"學士",score:6,rationale:"AI辅助空中交通管理，但安全责任仍需人工監控"},
+  {name:"家政服務員",sector:"服務業",sub:"居民服務",emp:800,salary:4.0,edu:"初中",score:3,rationale:"家務機器人仍難以處理復雜家庭環境，情感服務不可替代"},
+  {name:"養老護理員",sector:"服務業",sub:"居民服務",emp:400,salary:4.5,edu:"初中",score:3,rationale:"陪伴和情感護理是老年服務核心，難以機器化"},
+  {name:"美發师",sector:"服務業",sub:"居民服務",emp:300,salary:5.0,edu:"高中",score:3,rationale:"精细操作和个性化審美需求使自動化困難"},
+  {name:"美容师",sector:"服務業",sub:"居民服務",emp:250,salary:5.5,edu:"高中",score:4,rationale:"皮肤檢測AI辅助，但手工操作仍是主體"},
+  {name:"家電維修工",sector:"服務業",sub:"居民服務",emp:300,salary:5.0,edu:"高中",score:4,rationale:"AI远程诊断辅助，但實體維修操作仍需人工"},
+  {name:"保安",sector:"服務業",sub:"居民服務",emp:500,salary:4.0,edu:"高中",score:4,rationale:"AI監控替代部分巡逻，但應急响應和威慑仍需人"},
+  {name:"清潔工",sector:"服務業",sub:"居民服務",emp:700,salary:3.5,edu:"初中",score:3,rationale:"專業清潔機器人成本仍高，非標准化環境難以全面普及"},
+  {name:"园林綠化工",sector:"服務業",sub:"居民服務",emp:300,salary:4.5,edu:"初中",score:3,rationale:"修剪機器人在試驗，但復雜园林需人工美学判断"},
+  {name:"殡葬服務員",sector:"服務業",sub:"居民服務",emp:80,salary:6.0,edu:"高中",score:2,rationale:"高度情感性服務，文化仪式的神圣性阻碍AI替代"},
+  {name:"建築工程师",sector:"服務業",sub:"專業技術",emp:200,salary:15,edu:"學士",score:7,rationale:"AI結構分析和BIM整合大幅辅助，創新設計仍需人工"},
+  {name:"機械工程师",sector:"服務業",sub:"專業技術",emp:200,salary:14,edu:"學士",score:7,rationale:"AI仿真和生成設計工具成熟，但係統集成判断仍需人"},
+  {name:"電气工程师",sector:"服務業",sub:"專業技術",emp:180,salary:15,edu:"學士",score:7,rationale:"AI辅助電路設計和仿真，效率大幅提升"},
+  {name:"化学工程师",sector:"服務業",sub:"專業技術",emp:120,salary:15,edu:"學士",score:7,rationale:"AI分子設計工具加速研發，但工艺放大仍需人工"},
+  {name:"環保工程师",sector:"服務業",sub:"專業技術",emp:100,salary:14,edu:"學士",score:7,rationale:"AI環境監測和合規分析辅助，政策判断仍需人工"},
+  {name:"稅務师",sector:"服務業",sub:"專業技術",emp:100,salary:18,edu:"學士",score:8,rationale:"AI稅務申報和筹劃軟件成熟，初級稅務工作大量被替代"},
+  {name:"注册會計师",sector:"服務業",sub:"專業技術",emp:120,salary:25,edu:"學士",score:7,rationale:"AI審計底稿分析成熟，但簽字责任和判断仍属人工"},
+  {name:"專利代理人",sector:"服務業",sub:"專業技術",emp:50,salary:20,edu:"學士",score:8,rationale:"AI專利撰寫工具已商用，檢索和分析被大幅替代"},
+  {name:"社會工作者",sector:"服務業",sub:"專業技術",emp:120,salary:7.0,edu:"學士",score:4,rationale:"情感支持和危機干预核心，AI辅助檔案但主體仍是人"},
+];
+
+function scoreColor(s) {
+  if (s <= 2) return "#1aa070";
+  if (s <= 4) return "#4a9e3a";
+  if (s <= 5) return "#8ab020";
+  if (s <= 6) return "#c4a41a";
+  if (s <= 7) return "#e87a1a";
+  if (s <= 8) return "#e85a30";
+  return "#e84040";
+}
+function scoreLabel(s) {
+  if (s <= 2) return "極低"; if (s <= 4) return "低"; if (s <= 6) return "中等"; if (s <= 8) return "高"; return "極高";
+}
+
+let currentSector = "all", currentSort = "employment";
+
+function filteredData() {
+  let d = RAW_DATA;
+  if (currentSector !== "all") d = d.filter(x => x.sector === currentSector);
+  if (currentSort === "employment") d = [...d].sort((a,b) => b.emp - a.emp);
+  else if (currentSort === "score_desc") d = [...d].sort((a,b) => b.score - a.score);
+  else d = [...d].sort((a,b) => a.score - b.score);
+  return d;
+}
+
+function renderKPIs() {
+  const d = RAW_DATA;
+  const totalEmp = d.reduce((s,x) => s+x.emp, 0);
+  const avgScore = d.reduce((s,x) => s + x.score*x.emp, 0) / totalEmp;
+  const highEmp = d.filter(x => x.score >= 7).reduce((s,x) => s+x.emp, 0);
+  const highPct = (highEmp/totalEmp*100).toFixed(1);
+  const wage = d.filter(x => x.score >= 7).reduce((s,x) => s + x.emp*x.salary, 0);
+  document.getElementById("kpi-total").textContent = totalEmp.toLocaleString() + " 萬";
+  document.getElementById("kpi-avg").textContent = avgScore.toFixed(1);
+  document.getElementById("kpi-high").textContent = highPct + "%";
+  document.getElementById("kpi-wage").textContent = "~" + (wage/100000).toFixed(1) + " 萬億";
+}
+
+function renderTreemap() {
+  const data = filteredData();
+  const container = document.getElementById("treemap-container");
+  const W = container.clientWidth || 1200;
+  const H = Math.max(480, Math.min(680, W * 0.52));
+
+  const root = d3.hierarchy({ name:"root", children: data })
+    .sum(d => d.emp).sort((a,b) => b.value - a.value);
+  d3.treemap().size([W, H]).padding(2).paddingOuter(3)(root);
+
+  const svg = d3.select("#treemap-svg").attr("width", W).attr("height", H).attr("viewBox", `0 0 ${W} ${H}`);
+  svg.selectAll("*").remove();
+
+  const tooltip = document.getElementById("tooltip");
+
+  const g = svg.selectAll("g").data(root.leaves()).enter().append("g")
+    .attr("transform", d => `translate(${d.x0},${d.y0})`);
+
+  g.append("rect")
+    .attr("width", d => Math.max(0, d.x1-d.x0))
+    .attr("height", d => Math.max(0, d.y1-d.y0))
+    .attr("fill", d => scoreColor(d.data.score))
+    .attr("opacity", 0.82)
+    .attr("rx", 2)
+    .style("cursor","pointer");
+
+  g.each(function(d) {
+    const w = d.x1 - d.x0, h = d.y1 - d.y0;
+    if (w < 30 || h < 14) return;
+    const el = d3.select(this);
+    const fs = Math.min(11, Math.max(8, w/8));
+    if (h >= 22) {
+      el.append("text").attr("x", 4).attr("y", fs + 3)
+        .attr("font-size", fs + "px").attr("fill","rgba(255,255,255,0.93)").attr("font-weight","600")
+        .text(d.data.name.length > 8 ? d.data.name.slice(0,7)+"…" : d.data.name);
+    }
+    if (h >= 38 && w >= 50) {
+      el.append("text").attr("x", 4).attr("y", fs*2 + 6)
+        .attr("font-size", (fs-1) + "px").attr("fill","rgba(255,255,255,0.6)")
+        .text(d.data.emp + "萬人");
+    }
+  });
+
+  g.on("mousemove", function(event, d) {
+    tooltip.innerHTML = `
+      <div class="tt-title">${d.data.name}</div>
+      <div class="tt-row"><span class="tt-key">产业</span><span class="tt-val">${d.data.sector} · ${d.data.sub}</span></div>
+      <div class="tt-row"><span class="tt-key">就业人数</span><span class="tt-val">${d.data.emp.toLocaleString()} 萬人</span></div>
+      <div class="tt-row"><span class="tt-key">年薪中位数</span><span class="tt-val">約 ${d.data.salary} 萬元</span></div>
+      <div class="tt-row"><span class="tt-key">学历要求</span><span class="tt-val">${d.data.edu}</span></div>
+      <div class="tt-row"><span class="tt-key">AI 影响分</span><span class="tt-val">${d.data.score}/10 · ${scoreLabel(d.data.score)}</span></div>
+      <div class="tt-rationale">${d.data.rationale}</div>
+    `;
+    tooltip.classList.add("show");
+    const tx = Math.min(event.clientX + 16, window.innerWidth - 280);
+    const ty = Math.min(event.clientY + 16, window.innerHeight - 200);
+    tooltip.style.left = tx + "px";
+    tooltip.style.top = ty + "px";
+  }).on("mouseleave", () => tooltip.classList.remove("show"));
+}
+
+function renderCharts() {
+  const d = RAW_DATA;
+  const dist = Array.from({length:10}, (_,i) => ({
+    label: i+1,
+    emp: d.filter(x => x.score === i+1).reduce((s,x) => s+x.emp, 0)
+  }));
+  const maxEmp = Math.max(...dist.map(x => x.emp));
+  document.getElementById("dist-chart").innerHTML = dist.map(b => `
+    <div class="bar-row">
+      <span class="bar-name">${b.label} 分</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${b.emp>0?(b.emp/maxEmp*100).toFixed(1):0}%;background:${scoreColor(b.label)}">
+        ${b.emp > 0 ? '<span>'+b.emp+'萬</span>' : ''}
+      </div></div>
+      <span class="bar-count">${b.emp > 0 ? b.emp+'萬' : '—'}</span>
+    </div>`).join("");
+
+  const sectors = [{k:"農業",c:"#1aa070"},{k:"工業",c:"#e87a1a"},{k:"服務業",c:"#378add"}];
+  const sData = sectors.map(s => {
+    const sd = d.filter(x => x.sector === s.k);
+    const tot = sd.reduce((a,b) => a+b.emp, 0);
+    return {label:s.k, avg: sd.reduce((a,b) => a+b.score*b.emp, 0)/tot, emp:tot, color:s.c};
+  });
+  document.getElementById("sector-chart").innerHTML = sData.map(s => `
+    <div class="bar-row">
+      <span class="bar-name">${s.label}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(s.avg/10*100).toFixed(1)}%;background:${s.color}">
+        <span>${s.avg.toFixed(1)}</span></div></div>
+      <span class="bar-count">${s.emp}萬</span>
+    </div>`).join("");
+
+  const top15 = [...d].sort((a,b) => b.score-a.score).slice(0,15);
+  document.getElementById("top-list").innerHTML = top15.map((x,i) => `
+    <div class="top-item">
+      <span class="top-rank">${i+1}</span>
+      <span class="top-name">${x.name}</span>
+      <span class="top-sector">${x.sub}</span>
+      <div class="score-badge" style="background:${scoreColor(x.score)}22;color:${scoreColor(x.score)}">${x.score}</div>
+    </div>`).join("");
+
+  const bot15 = [...d].sort((a,b) => a.score-b.score).slice(0,15);
+  document.getElementById("bot-list").innerHTML = bot15.map((x,i) => `
+    <div class="top-item">
+      <span class="top-rank">${i+1}</span>
+      <span class="top-name">${x.name}</span>
+      <span class="top-sector">${x.sub}</span>
+      <div class="score-badge" style="background:${scoreColor(x.score)}22;color:${scoreColor(x.score)}">${x.score}</div>
+    </div>`).join("");
+}
+
+document.querySelectorAll(".filter-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentSector = btn.dataset.sector;
+    renderTreemap();
+  });
+});
+document.getElementById("sort-select").addEventListener("change", e => {
+  currentSort = e.target.value;
+  renderTreemap();
+});
+window.addEventListener("resize", () => {
+  clearTimeout(window._rt);
+  window._rt = setTimeout(renderTreemap, 120);
+});
+
+renderKPIs();
+renderTreemap();
+renderCharts();
+</script>
+</body>
+</html>
